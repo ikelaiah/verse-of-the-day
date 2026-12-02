@@ -163,6 +163,14 @@ export function resolveOptions(search) {
   };
 }
 
+export function pickFallbackVerse(verses, order = 'daily', { now = new Date(), random = Math.random } = {}) {
+  if (!Array.isArray(verses) || verses.length === 0) return null;
+  // Daily uses the viewer's local calendar date, so the verse stays the same all day.
+  const day = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86_400_000);
+  const index = order === 'random' ? Math.floor(random() * verses.length) : day % verses.length;
+  return verses[Math.min(Math.max(index, 0), verses.length - 1)];
+}
+
 export function formatReference(bookName, reference) {
   const start = `${bookName} ${reference.startChapter}`;
   if (reference.startVerse === null) return start;

@@ -10,6 +10,8 @@
     "catalogue:check": "node scripts/translations.mjs --check",
     "catalogue:generate": "node scripts/translations.mjs --generate",
     "catalogue:refresh": "node scripts/translations.mjs --refresh",
+    "fallback:check": "node scripts/fallback-verses.mjs --check",
+    "fallback:generate": "node scripts/fallback-verses.mjs --generate",
     "dev": "node scripts/serve.mjs",
     "test": "node --test",
     "test:browser": "playwright test",

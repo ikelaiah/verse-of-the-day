@@ -112,3 +112,55 @@ test('shows a clear fixed-reference error without showing partial content', asyn
   await expect(page.locator('#status')).toContainText('Check the full book name and verse range');
   expect(requests).toBe(1);
 });
+
+test.describe('when OurManna is unavailable', () => {
+  test.beforeEach(async ({ page }) => {
+    // Random order with Math.random() = 0 selects the first built-in verse, John 3:16.
+    await page.addInitScript(() => { Math.random = () => 0; });
+  });
+
+  test('renders a built-in verse in the chosen translation', async ({ page }) => {
+    await page.route('https://beta.ourmanna.com/api/v1/get?**', (route) => route.fulfill({ status: 503, body: '{}' }));
+    await page.goto('index.html?order=random&translation=kjv');
+    await expect(page.locator('#mannaverse')).toContainText('For God so loved the world.');
+    await expect(page.locator('#mannaverse-reference')).toContainText('John 3:16');
+    await expect(page.locator('#status')).toContainText('Showing a verse from the built-in list.');
+    await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
+  });
+
+  test('shows the bundled KJV text when the translation API also fails', async ({ page }) => {
+    await page.route('https://beta.ourmanna.com/api/v1/get?**', (route) => route.abort('failed'));
+    await page.route('https://bible.helloao.org/api/**', (route) => route.fulfill({ status: 503, body: '{}' }));
+    await page.goto('index.html?order=random');
+    await expect(page.locator('#mannaverse')).toHaveText(/^For God so loved the world, that he gave his only begotten Son/);
+    await expect(page.locator('#mannaverse-reference')).toContainText('John 3:16');
+    await expect(page.locator('#mannaverse-version')).toHaveText('(KJV)');
+    await expect(page.locator('#attribution')).toHaveText('King James Version');
+    await expect(page.locator('#status')).toContainText('Showing a verse from the built-in list.');
+  });
+
+  test('uses the bundled KJV text for a malformed response with NIV', async ({ page }) => {
+    let translationRequests = 0;
+    await page.route('https://beta.ourmanna.com/api/v1/get?**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"verse":{}}' }));
+    await page.route('https://bible.helloao.org/api/**', (route) => { translationRequests += 1; return route.fulfill({ status: 503, body: '{}' }); });
+    await page.goto('index.html?order=random&translation=niv');
+    await expect(page.locator('#mannaverse')).toHaveText(/^For God so loved the world, that he gave/);
+    expect(translationRequests).toBe(0);
+  });
+
+  test('retry returns to OurManna once it recovers', async ({ page }) => {
+    let sourceRequests = 0;
+    await page.route('https://beta.ourmanna.com/api/v1/get?**', async (route) => {
+      sourceRequests += 1;
+      if (sourceRequests === 1) return route.fulfill({ status: 503, body: '{}' });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        verse: { details: { text: 'Recovered source.', reference: 'John 3:17', version: 'NIV' } },
+      }) });
+    });
+    await page.goto('index.html?order=random&translation=niv');
+    await expect(page.locator('#status')).toContainText('built-in list');
+    await page.getByRole('button', { name: 'Retry' }).click();
+    await expect(page.locator('#mannaverse')).toHaveText('Recovered source.');
+    await expect(page.locator('#status')).toHaveText('');
+  });
+});

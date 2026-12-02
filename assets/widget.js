@@ -1,4 +1,7 @@
-import { collectPassage, formatReference, parseReference, requestJson, resolveOptions } from './core.js';
+import { collectPassage, formatReference, parseReference, pickFallbackVerse, requestJson, resolveOptions } from './core.js';
+import { FALLBACK_VERSES } from './fallback-verses.js';
+
+const FALLBACK_NOTICE = 'Today’s verse service is unavailable. Showing a verse from the built-in list.';
 
 const options = resolveOptions(location.search);
 const themePreference = options.theme === 'auto' ? window.matchMedia('(prefers-color-scheme: dark)') : null;
@@ -208,6 +211,26 @@ function showSourceVerse(verse) {
   credit(true);
 }
 
+// Used when OurManna fails: take a verse from the built-in list, render it in the
+// chosen translation if possible, otherwise show the bundled KJV text.
+async function showFallbackVerse(controller, attempt) {
+  const verse = pickFallbackVerse(FALLBACK_VERSES, options.order);
+  if (options.translationId) {
+    try {
+      const result = await getPassage(verse.reference, options.translationId, controller.signal);
+      if (attempt !== activeAttempt) return;
+      renderPassage(result);
+      setStatus(FALLBACK_NOTICE, { retry: true });
+      return;
+    } catch {
+      if (attempt !== activeAttempt || (controller.signal.aborted && controller.signal.reason !== 'overall-timeout')) return;
+    }
+  }
+  show(verse.text, verse.reference, 'KJV');
+  attrEl.replaceChildren('King James Version');
+  setStatus(FALLBACK_NOTICE, { retry: true });
+}
+
 async function load() {
   activeController?.abort('superseded');
   const controller = new AbortController();
@@ -233,17 +256,21 @@ async function load() {
     }
 
     if (!sourceVerse) {
-      const data = await requestJson(`https://beta.ourmanna.com/api/v1/get?format=json&order=${options.order}`, {
-        signal: controller.signal,
-        timeoutMs: 10_000,
-      });
-      const verse = data?.verse?.details;
-      if (!verse || typeof verse.text !== 'string' || typeof verse.reference !== 'string' || typeof verse.version !== 'string') {
-        const error = new Error('Malformed source verse');
-        error.code = 'invalid-response';
-        throw error;
+      let verse;
+      try {
+        const data = await requestJson(`https://beta.ourmanna.com/api/v1/get?format=json&order=${options.order}`, {
+          signal: controller.signal,
+          timeoutMs: 10_000,
+        });
+        verse = data?.verse?.details;
+      } catch (error) {
+        if (error?.code === 'aborted' || error?.code === 'overall-timeout') throw error;
       }
       if (attempt !== activeAttempt) return;
+      if (!verse || typeof verse.text !== 'string' || typeof verse.reference !== 'string' || typeof verse.version !== 'string') {
+        await showFallbackVerse(controller, attempt);
+        return;
+      }
       sourceVerse = verse;
     }
 

@@ -32,6 +32,8 @@ No automated screen-reader test is included. Before changing status semantics or
 
 `data/translations.json` is the normalized snapshot used by the builder. `LANGUAGES.md` is generated from that same file. Verse text is never stored in the catalogue.
 
+The only bundled verse text is the KJV fallback list in `assets/fallback-verses.js`, used when OurManna is unavailable. Edit `REFERENCES` in `scripts/fallback-verses.mjs`, run `npm run fallback:generate` (network), and review the diff. `npm run fallback:check` is offline and runs in CI.
+
 ```sh
 npm run catalogue:check      # offline consistency check
 npm run catalogue:generate   # regenerate LANGUAGES.md from the snapshot

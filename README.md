@@ -74,6 +74,7 @@ SharePoint's embed policy and available controls depend on the site and tenant. 
 - Light mode is transparent and works best over a light host background. Dark mode uses its own dark background. Auto follows the iframe reader's device preference, not the containing SharePoint section's colour.
 - No automatic iframe height adjustment is promised. Set a height in the builder and leave scrolling enabled.
 - Daily/random source verses depend on OurManna; another translation also depends on the Free Use Bible API. Fixed passages use the Free Use Bible API only. A timeout, provider outage, or malformed response is shown with a retry option or a visible fallback.
+- If OurManna is unavailable, daily and random modes show a verse from a built-in list of 70 KJV verses, with a notice and a retry button. Daily mode picks by the viewer's local date. The verse uses the chosen translation if the Free Use Bible API responds; otherwise the bundled KJV text is shown.
 - Translation availability, book coverage, attribution data, and usage terms differ. The API catalogue is informational and does not grant rights. Review the publisher's source terms; the widget does not guarantee licence compliance.
 - The project has no software licence file. This release does not assign one.
 
@@ -96,6 +97,8 @@ npm run test:browser
 ```
 
 `npm run catalogue:check` compares `LANGUAGES.md` with the checked-in `data/translations.json`; it is offline. `npm run catalogue:generate` writes the Markdown from that snapshot. `npm run catalogue:refresh` explicitly fetches the current upstream list, preserves curated labels where IDs match, updates the snapshot and Markdown, and records the fetch date. Review the generated diff before committing it. The normal widget loads neither the full catalogue nor the builder.
+
+`assets/fallback-verses.js` is generated from the reference list in `scripts/fallback-verses.mjs`. Run `npm run fallback:generate` (network) after changing that list; `npm run fallback:check` validates it offline.
 
 The site is static and has no build step. `assets/core.js` contains shared parsing and API validation; `assets/widget.js` renders the widget; `assets/setup.js` powers the builder. See [development notes](docs/development.md) for release checks and maintenance details.
 
